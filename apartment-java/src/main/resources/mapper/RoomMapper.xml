@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.pas.apartment.mapper.RoomMapper">
+    
+    <resultMap id="RoomDetailMap" type="com.pas.apartment.vo.RoomDetailVO">
+        <id column="id" property="id"/>
+        <result column="apartment_id" property="apartmentId"/>
+        <result column="apartment_name" property="apartmentName"/>
+        <result column="room_number" property="roomNumber"/>
+        <result column="floor" property="floor"/>
+        <result column="room_type" property="roomType"/>
+        <result column="orientation" property="orientation"/>
+        <result column="area" property="area"/>
+        <result column="rent" property="rent"/>
+        <result column="deposit" property="deposit"/>
+        <result column="payment_type" property="paymentType"/>
+        <result column="room_status" property="roomStatus"/>
+        <result column="description" property="description"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+    
+    <select id="selectRoomDetail" resultMap="RoomDetailMap">
+        SELECT r.id, r.apartment_id, a.name as apartment_name, r.room_number, r.floor,
+               r.room_type, r.orientation, r.area, r.rent, r.deposit, r.payment_type,
+               r.room_status, r.description, r.detail_images, r.create_time, r.update_time
+        FROM t_room r
+        LEFT JOIN t_apartment a ON r.apartment_id = a.id
+        WHERE r.id = #{id} AND r.is_deleted = 0
+    </select>
+    
+    <select id="selectRoomPage" resultMap="RoomDetailMap">
+        SELECT r.id, r.apartment_id, a.name as apartment_name, r.room_number, r.floor,
+               r.room_type, r.orientation, r.area, r.rent, r.deposit, r.payment_type,
+               r.room_status, r.description, r.create_time, r.update_time
+        FROM t_room r
+        LEFT JOIN t_apartment a ON r.apartment_id = a.id
+        <where>
+            r.is_deleted = 0
+            <if test="apartmentId != null">
+                AND r.apartment_id = #{apartmentId}
+            </if>
+            <if test="minRent != null">
+                AND r.rent &gt;= #{minRent}
+            </if>
+            <if test="maxRent != null">
+                AND r.rent &lt;= #{maxRent}
+            </if>
+            <if test="roomType != null and roomType != ''">
+                AND r.room_type = #{roomType}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND r.room_number LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+        <if test="sortField != null and sortField != '' and sortOrder != null and sortOrder != ''">
+            ORDER BY ${sortField} ${sortOrder}
+        </if>
+        <if test="sortField == null or sortField == '' or sortOrder == null or sortOrder == ''">
+            ORDER BY r.create_time DESC
+        </if>
+    </select>
+</mapper>

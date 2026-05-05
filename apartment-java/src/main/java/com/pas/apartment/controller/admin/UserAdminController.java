@@ -1,0 +1,52 @@
+package com.pas.apartment.controller.admin;
+
+import com.pas.apartment.common.PageResult;
+import com.pas.apartment.common.R;
+import com.pas.apartment.dto.UserStatusDTO;
+import com.pas.apartment.entity.User;
+import com.pas.apartment.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Date;
+import java.util.List;
+
+@RestController
+@RequestMapping("/admin/users")
+public class UserAdminController {
+
+    @Autowired
+    private UserService userService;
+
+    @GetMapping
+    public R<PageResult<User>> list(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "15") int pageSize) {
+        PageResult<User> result = userService.getAdminList(page, pageSize);
+        return R.ok(result);
+    }
+
+    @GetMapping("/{id}")
+    public R<User> getDetail(@PathVariable Long id) {
+        User user = userService.getById(id);
+        return R.ok(user);
+    }
+
+    @PutMapping("/{id}/status")
+    public R<Void> updateStatus(@PathVariable Long id, @RequestBody UserStatusDTO dto) {
+        userService.updateStatus(id, dto.getStatus());
+        return R.ok();
+    }
+}
+
+//class UserStatusDTO {
+//    private Integer status;
+//
+//    public Integer getStatus() {
+//        return status;
+//    }
+//
+//    public void setStatus(Integer status) {
+//        this.status = status;
+//    }
+//}

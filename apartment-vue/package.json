@@ -1,0 +1,28 @@
+{
+  "name": "apartment-vue",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "@vant/use": "^1.6.0",
+    "axios": "^1.5.0",
+    "better-scroll": "^2.5.1",
+    "element-plus": "^2.13.7",
+    "pinia": "^2.1.6",
+    "qs": "^6.11.2",
+    "vant": "^4.6.2",
+    "vue": "^3.3.4",
+    "vue-router": "^4.2.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^4.3.4",
+    "sass": "^1.66.1",
+    "vite": "^4.4.9",
+    "vite-plugin-style-import": "^1.4.1"
+  }
+}
