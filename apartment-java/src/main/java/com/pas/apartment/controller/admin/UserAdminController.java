@@ -33,20 +33,24 @@ public class UserAdminController {
     }
 
     @PutMapping("/{id}/status")
+    /**
+     * 请求体会自动转换为 UserStatusDTO 对象
+     * 
+     * fetch('http://localhost:8080/admin/users/123/status', {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer eyJhbGciOiJIUzI1NiJ9...'  // 管理员Token
+            },
+            body: JSON.stringify({
+                status: 0   // 0=禁用, 1=启用
+            })
+        })
+        body会自动转换为 UserStatusDTO 对象
+     */
     public R<Void> updateStatus(@PathVariable Long id, @RequestBody UserStatusDTO dto) {
         userService.updateStatus(id, dto.getStatus());
         return R.ok();
     }
 }
 
-//class UserStatusDTO {
-//    private Integer status;
-//
-//    public Integer getStatus() {
-//        return status;
-//    }
-//
-//    public void setStatus(Integer status) {
-//        this.status = status;
-//    }
-//}

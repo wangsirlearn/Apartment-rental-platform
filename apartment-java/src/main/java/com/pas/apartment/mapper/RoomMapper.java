@@ -15,9 +15,7 @@ import org.apache.ibatis.annotations.Param;
  * 提供房间相关的数据库操作：
  * - 查询房间详情
  * - 分页查询房间列表（支持筛选、排序）
- * 
- * @author Pas
- * @since 2023-01
+ *
  */
 @Mapper
 public interface RoomMapper extends BaseMapper<Room> {
@@ -34,7 +32,7 @@ public interface RoomMapper extends BaseMapper<Room> {
     /**
      * 分页查询房间列表
      * 支持多种筛选条件和排序
-     * 
+     *
      * @param page 分页参数
      * @param apartmentId 公寓ID（筛选）
      * @param minRent 最低租金（筛选）
@@ -49,4 +47,5 @@ public interface RoomMapper extends BaseMapper<Room> {
                                        @Param("minRent") Double minRent, @Param("maxRent") Double maxRent,
                                        @Param("roomType") String roomType, @Param("keyword") String keyword,
                                        @Param("sortField") String sortField, @Param("sortOrder") String sortOrder);
+
 }

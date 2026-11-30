@@ -20,7 +20,10 @@
     </parent>
 
     <properties>
-        <java.version>1.8</java.version>
+        <java.version>17</java.version>
+        <!-- 显式覆盖 settings.xml nexus profile 注入的 1.8，防止每次 Maven 重导后 IDEA 语言级别被重置 -->
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
         <mybatis-plus.version>3.5.3.1</mybatis-plus.version>
         <jwt.version>0.11.5</jwt.version>
         <fastjson.version>1.2.83</fastjson.version>
@@ -30,6 +33,15 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- 引入 Spring Security 仅用于 BCryptPasswordEncoder 密码加密
+             相比旧方案 MD5 + 固定盐值，BCrypt 自动生成随机盐，抗彩虹表攻击。
+             如需禁用其他 Security 自动配置，可在 application.yml 添加：
+             spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 
         <dependency>
@@ -86,6 +98,7 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
+            <version>1.18.34</version>
             <optional>true</optional>
         </dependency>
 

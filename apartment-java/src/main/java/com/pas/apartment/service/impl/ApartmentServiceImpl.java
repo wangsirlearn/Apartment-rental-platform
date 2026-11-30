@@ -20,6 +20,7 @@ public class ApartmentServiceImpl implements ApartmentService {
     public IPage<Apartment> getList(int page, int pageSize) {
         Page<Apartment> pageParam = new Page<>(page, pageSize);
         return apartmentMapper.selectPage(pageParam, null);
+        //IPage<T> selectPage(IPage<T> page, Wrapper<T> queryWrapper); wrapper 是查询条件，这里 null 表示不查询任何条件
     }
 
     @Override

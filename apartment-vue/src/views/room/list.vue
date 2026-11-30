@@ -6,8 +6,7 @@
  * - 分页加载
  * - 点击进入房源详情
  * 
- * @author Pas
- * @date 2023-01
+ 
 --->
 <template>
   <div class="room-list-page">

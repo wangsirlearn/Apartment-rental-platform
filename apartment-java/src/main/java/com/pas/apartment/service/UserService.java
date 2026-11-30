@@ -66,9 +66,18 @@ public interface UserService {
     
     /**
      * 更新用户状态（禁用/启用）
-     * 
+     *
      * @param userId 用户ID
      * @param status 状态（0-禁用，1-正常）
      */
     void updateStatus(Long userId, Integer status);
+
+    /**
+     * 用户注册（密码方式）
+     *
+     * @param phone 手机号
+     * @param password 密码
+     * @return 注册后的用户信息
+     */
+    UserVO registerByPassword(String phone, String password);
 }

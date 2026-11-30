@@ -3,6 +3,7 @@ package com.pas.apartment;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
@@ -12,7 +13,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  */
 @SpringBootApplication
 @MapperScan("com.pas.apartment.mapper")  // 扫描Mapper接口所在包 自动扫描包下所有 Mapper，无需每个都加注解
-//@EnableScheduling  // 启用定时任务(用于缓存清理等) @Scheduled()
+@EnableScheduling  // 启用定时任务(用于缓存预热等) @Scheduled()
+@EnableCaching     // 启用 Spring Cache 抽象，支持 @Cacheable/@CacheEvict（参考 RoomServiceImpl.getRoomDetail 的手动Redis缓存，升级为声明式）
 public class PasApartmentApplication {
     
     /**

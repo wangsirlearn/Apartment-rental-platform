@@ -28,6 +28,10 @@ public class JwtUtil {
      */
     private long expireTime;
 
+    /**
+     * 核心问题是 @Value 不能直接注入静态字段，只能注入非静态字段。
+     * 所以需要依赖注入来使用
+     */
     public String generateToken(Long userId, String role) {
         Date expiration = new Date(System.currentTimeMillis() + expireTime);
         
@@ -50,6 +54,10 @@ public class JwtUtil {
                 .compact();
     }
 
+    /**
+     * parseToken() 返回的是 Claims 对象 ——即 JWT 的 Payload（载荷）部分 ，
+     * 里面存放了生成 Token 时写入的自定义数据
+     */
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .setSigningKey(secret)

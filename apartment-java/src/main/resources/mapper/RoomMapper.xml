@@ -28,7 +28,7 @@
         LEFT JOIN t_apartment a ON r.apartment_id = a.id
         WHERE r.id = #{id} AND r.is_deleted = 0
     </select>
-    
+
     <select id="selectRoomPage" resultMap="RoomDetailMap">
         SELECT r.id, r.apartment_id, a.name as apartment_name, r.room_number, r.floor,
                r.room_type, r.orientation, r.area, r.rent, r.deposit, r.payment_type,

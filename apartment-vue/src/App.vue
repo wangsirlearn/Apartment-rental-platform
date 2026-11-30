@@ -17,9 +17,7 @@
  * - /history - 浏览历史
  * - /profile - 个人中心
  * - /admin/* - 后台管理（仅管理员）
- * 
- * @author Pas
- * @date 2023-01
+ *
 --->
 <template>
   <div id="app">
@@ -36,17 +34,15 @@
           <span class="logo-text">Pas公寓租赁</span>
         </div>
         <nav class="main-nav">
-          <template v-if="isAdmin">
-            <router-link to="/admin/appointments" class="nav-link admin-link">预约管理</router-link>
-            <router-link to="/admin/contracts" class="nav-link admin-link">合同管理</router-link>
-            <router-link to="/admin/users" class="nav-link admin-link">用户管理</router-link>
-          </template>
-          <template v-else>
-            <router-link to="/home" class="nav-link">首页</router-link>
-            <router-link to="/rooms" class="nav-link">房源列表</router-link>
-            <router-link to="/appointments" class="nav-link">预约看房</router-link>
-            <router-link to="/contracts" class="nav-link">我的合同</router-link>
-          </template>
+          <router-link
+            v-for="item in menuItems"
+            :key="item.path"
+            :to="item.path"
+            class="nav-link"
+            :class="{ 'admin-link': item.path.startsWith('/admin') }"
+          >
+            {{ item.label }}
+          </router-link>
         </nav>
         <div class="header-right">
           <template v-if="token">
@@ -57,18 +53,13 @@
               </span>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <template v-if="isAdmin">
-                    <el-dropdown-item command="/admin/appointments">预约管理</el-dropdown-item>
-                    <el-dropdown-item command="/admin/contracts">合同管理</el-dropdown-item>
-                    <el-dropdown-item command="/admin/users">用户管理</el-dropdown-item>
-                  </template>
-                  <template v-else>
-                    <el-dropdown-item command="/profile">个人中心</el-dropdown-item>
-                    <el-dropdown-item command="/favorites">我的收藏</el-dropdown-item>
-                    <el-dropdown-item command="/history">浏览历史</el-dropdown-item>
-                    <el-dropdown-item command="/appointments">我的预约</el-dropdown-item>
-                    <el-dropdown-item command="/contracts">我的合同</el-dropdown-item>
-                  </template>
+                  <el-dropdown-item
+                    v-for="item in dropdownItems"
+                    :key="item.path"
+                    :command="item.path"
+                  >
+                    {{ item.label }}
+                  </el-dropdown-item>
                   <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -111,58 +102,53 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, onUnmounted } from 'vue'
+import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { useUserStore } from './store'
 
 const router = useRouter()
+const userStore = useUserStore()
 const route = useRoute()
-/**
- * 声明时赋值	ref(localStorage.getItem('token') || '')	同步获取
-    onMounted赋值	ref('') + onMounted(updateUserInfo)	延迟获取
- * const token = ref(localStorage.getItem('')
- * const nickname = ref(localStorage.getItem('')
- * const role = ref(localStorage.getItem('')
- * 
- * 防止闪烁一下
- */
-const token = ref(localStorage.getItem('token'))
-const nickname = ref(localStorage.getItem('nickname') || '')
-const role = ref(localStorage.getItem('role') || 'USER')
 
+// 从 Pinia store 统一读取用户状态，不再维护独立的 localStorage ref
+const token = computed(() => userStore.token)
+const nickname = computed(() => userStore.userInfo?.nickname || localStorage.getItem('nickname') || '')
 const isLoginPage = computed(() => route.path === '/login')
-const isAdmin = computed(() => role.value === 'ADMIN')
+const isAdmin = computed(() => userStore.role === 'ADMIN')
 
-// 更新用户信息（登录状态、昵称、角色）实现数据同步
-const updateUserInfo = () => {
-  token.value = localStorage.getItem('token')
-  nickname.value = localStorage.getItem('nickname') || ''
-  role.value = localStorage.getItem('role') || 'USER'
-}
-
-onMounted(() => {
-  updateUserInfo()
-  window.addEventListener('storage', updateUserInfo)
-  /**
-   *  watch/computed：解决"本页面"数据同步问题
-      storage事件：解决"多标签页"数据同步问题
-      watch/computed	当前组件的响应式数据变化	其他标签页修改 localStorage
-      addEventListener	跨标签页的 storage 事件	不能监听本地响应式数据
-   */
+// 顶部导航栏菜单数据，按角色动态过滤
+const menuItems = computed(() => {
+  const allItems = [
+    { path: '/home', label: '首页', roles: ['USER', 'ADMIN'] },
+    { path: '/rooms', label: '房源列表', roles: ['USER', 'ADMIN'] },
+    { path: '/appointments', label: '预约看房', roles: ['USER'] },
+    { path: '/contracts', label: '我的合同', roles: ['USER'] },
+    { path: '/admin/appointments', label: '预约管理', roles: ['ADMIN'] },
+    { path: '/admin/contracts', label: '合同管理', roles: ['ADMIN'] },
+    { path: '/admin/users', label: '用户管理', roles: ['ADMIN'] },
+  ]
+  return allItems.filter(item => item.roles.includes(userStore.role))
 })
 
-onUnmounted(() => {
-  window.removeEventListener('storage', updateUserInfo)
+// 下拉菜单数据，按角色动态过滤
+const dropdownItems = computed(() => {
+  const allItems = [
+    { path: '/profile', label: '个人中心', roles: ['USER'] },
+    { path: '/favorites', label: '我的收藏', roles: ['USER'] },
+    { path: '/history', label: '浏览历史', roles: ['USER'] },
+    { path: '/appointments', label: '我的预约', roles: ['USER'] },
+    { path: '/contracts', label: '我的合同', roles: ['USER'] },
+    { path: '/admin/appointments', label: '预约管理', roles: ['ADMIN'] },
+    { path: '/admin/contracts', label: '合同管理', roles: ['ADMIN'] },
+    { path: '/admin/users', label: '用户管理', roles: ['ADMIN'] },
+  ]
+  return allItems.filter(item => item.roles.includes(userStore.role))
 })
-
-
-watch(() => route.path, updateUserInfo)
 
 const logout = () => {
-  localStorage.removeItem('token')
+  userStore.logout()
   localStorage.removeItem('userId')
   localStorage.removeItem('nickname')
-  localStorage.removeItem('role')
-  token.value = ''
   router.push('/login')
 }
 

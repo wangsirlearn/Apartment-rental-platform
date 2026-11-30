@@ -2,7 +2,6 @@ package com.pas.apartment.constant;
 
 public class BusinessCode {
     public static final int SUCCESS = 200;
-    public static final int CREATED = 201;
     
     public static final int PARAM_ERROR = 400;
     public static final int UNAUTHORIZED = 401;
@@ -16,14 +15,8 @@ public class BusinessCode {
     
     public static final int ROOM_NOT_EXISTS = 2001;
     public static final int ROOM_NOT_AVAILABLE = 2002;
-    public static final int APARTMENT_NOT_EXISTS = 2003;
-    
-    public static final int APPOINTMENT_NOT_EXISTS = 3001;
-    public static final int APPOINTMENT_EXISTS = 3002;
+
     public static final int APPOINTMENT_CANNOT_CANCEL = 3003;
-    
-    public static final int CONTRACT_NOT_EXISTS = 4001;
-    public static final int CONTRACT_EXISTS = 4002;
-    
+
     public static final int SYSTEM_ERROR = 5000;
 }

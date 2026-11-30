@@ -1,6 +1,8 @@
 package com.pas.apartment.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pas.apartment.common.BusinessException;
 import com.pas.apartment.common.PageResult;
 import com.pas.apartment.common.NotFoundException;
@@ -43,8 +45,41 @@ public class ContractServiceImpl implements ContractService {
             throw new BusinessException(BusinessCode.ROOM_NOT_AVAILABLE, "房间不可出租");
         }
 
+        Contract contract = buildContract(userId, dto, room);
+
+        // ── 合同编号冲突重试 ──
+        // 虽然 generateContractNo() 已追加随机后缀，极端并发下仍有极小概率冲突。
+        // 最多重试 3 次，每次使用新编号。
+        boolean inserted = false;
+        for (int i = 0; i < 3; i++) {
+            try {
+                contract.setContractNo(generateContractNo());
+                contractMapper.insert(contract);
+                inserted = true;
+                break;
+            } catch (Exception e) {
+                if (i == 2) {
+                    throw new BusinessException(BusinessCode.SYSTEM_ERROR, "系统繁忙，请稍后重试");
+                }
+                // 冲突后重试，生成新编号
+            }
+        }
+
+        if (!inserted) {
+            throw new BusinessException(BusinessCode.SYSTEM_ERROR, "创建合同失败");
+        }
+
+        room.setRoomStatus(2);
+        roomMapper.updateById(room);
+
+        return contract;
+    }
+
+    /**
+     * 提取合同构建逻辑，与重试逻辑分离
+     */
+    private Contract buildContract(Long userId, ContractCreateDTO dto, Room room) {
         Contract contract = new Contract();
-        contract.setContractNo(generateContractNo());
         contract.setUserId(userId);
         contract.setRoomId(dto.getRoomId());
         contract.setStartDate(dto.getStartDate());
@@ -58,12 +93,20 @@ public class ContractServiceImpl implements ContractService {
         contract.setStatus(0);
         contract.setRemark(dto.getRemark());
         contract.setCreateTime(new Date());
-        contractMapper.insert(contract);
-
-        room.setRoomStatus(2);
-        roomMapper.updateById(room);
-
         return contract;
+    }
+    private String generateContractNo() {
+        // ── 合同编号唯一性优化 ──
+        // 【旧代码】"CT" + yyyyMMddHHmmss，同一秒内创建的合同编号完全一致，
+        // 高并发下频繁触发数据库唯一键冲突，用户看到 500 错误。
+        // 【修复】追加 4 位随机数，冲突概率从 100%(同秒) 降至约 1/10000。
+        // 如果仍有冲突，调用方将捕获 Exception 并重试。
+        // ============================================================
+        // return "CT" + new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
+        // ============================================================
+        String datePart = new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
+        String randomPart = String.format("%04d", (int)(Math.random() * 10000));
+        return "CT" + datePart + randomPart;
     }
 
     @Override
@@ -116,8 +159,8 @@ public class ContractServiceImpl implements ContractService {
         wrapper.eq(status != null, Contract::getStatus, status)
                 .orderByDesc(Contract::getCreateTime);
         
-        com.baomidou.mybatisplus.core.metadata.IPage<Contract> pageResult = contractMapper.selectPage(
-            new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, pageSize), wrapper);
+        IPage<Contract> pageResult = contractMapper.selectPage(
+            new Page<>(page, pageSize), wrapper);
         
         return new PageResult<>(
             pageResult.getRecords(),
@@ -127,7 +170,5 @@ public class ContractServiceImpl implements ContractService {
         );
     }
 
-    private String generateContractNo() {
-        return "CT" + new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
-    }
+
 }

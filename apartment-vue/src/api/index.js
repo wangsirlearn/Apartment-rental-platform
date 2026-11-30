@@ -1,5 +1,7 @@
 import axios from 'axios'
-import { showToast } from 'vant'
+import { ElMessage } from 'element-plus'
+import router from '../router'
+import { useUserStore } from '../store'
 
 /**
  * Axios请求封装
@@ -17,10 +19,7 @@ import { showToast } from 'vant'
  *   "timestamp": ...    // 时间戳
  * }
  * 
- * @author Pas
- * @date 2023/01
  */
-
 // 创建axios实例
 const request = axios.create({
   baseURL: '/api',  // 基础URL,与vite代理配置一致
@@ -53,19 +52,21 @@ request.interceptors.response.use(
     if (res.code === 200 || res.code === 201) {
       return res
     } else if (res.code === 401) {
-      // 未授权-清除Token并跳转登录
-      localStorage.removeItem('token')
-      window.location.href = '/login'
+      // Token 过期或无效，清除登录态并使用 Vue Router 跳转登录页
+      // 使用 router.push 而非 window.location.href 可避免整页刷新，
+      // 保持 SPA 状态连续性和用户体验
+      useUserStore().logout()
+      router.push('/login')
       return Promise.reject(new Error(res.message))
     } else {
-      // 其他错误-显示提示Toast
-      showToast(res.message)
+      // 其他错误-显示提示消息
+      ElMessage.error(res.message)
       return Promise.reject(new Error(res.message))
     }
   },
-  // 网络错误处理
+  // 网络错误处理（请求超时、断网等场景）
   error => {
-    showToast(error.message || '网络错误')
+    ElMessage.error(error.message || '网络错误')
     return Promise.reject(error)
   }
 )

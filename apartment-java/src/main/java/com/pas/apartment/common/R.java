@@ -1,5 +1,6 @@
 package com.pas.apartment.common;
 
+import com.pas.apartment.constant.BusinessCode;
 import java.io.Serializable;
 
 /**
@@ -14,6 +15,18 @@ import java.io.Serializable;
  *   "timestamp": 1672531200000  // 时间戳
  * }
  *
+ */
+import lombok.Data;
+
+@Data
+/**
+ * Java 的 ObjectOutputStream / ObjectInputStream，
+ * 就必须实现 Serializable。
+ * Jackson、Fastjson、Gson 这些 JSON 库不需要 Serializable
+ *
+ * 把 R 类实现 Serializable 接口，确保在序列化时不会丢失任何信息
+ * java对象->json字符串
+ * 用默认 RedisTemplate 或 ObjectOutputStream 的任何变体 → 需要 实现Serializable 接口
  */
 public class R<T> implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -53,7 +66,7 @@ public class R<T> implements Serializable {
      * @return R对象
      */
     public static <T> R<T> ok() {
-        return new R<>(200, "success", null);
+        return new R<>(BusinessCode.SUCCESS, "success", null);
     }
 
     /**
@@ -63,7 +76,7 @@ public class R<T> implements Serializable {
      * @return R对象
      */
     public static <T> R<T> ok(T data) {
-        return new R<>(200, "success", data);
+        return new R<>(BusinessCode.SUCCESS, "success", data);
     }
 
     /**
@@ -74,7 +87,7 @@ public class R<T> implements Serializable {
      * @return R对象
      */
     public static <T> R<T> ok(String message, T data) {
-        return new R<>(200, message, data);
+        return new R<>(BusinessCode.SUCCESS, message, data);
     }
 
     /**
@@ -95,38 +108,7 @@ public class R<T> implements Serializable {
      * @return R对象
      */
     public static <T> R<T> fail(String message) {
-        return new R<>(500, message, null);
+        return new R<>(BusinessCode.SYSTEM_ERROR, message, null);
     }
 
-    public int getCode() {
-        return code;
-    }
-
-    public void setCode(int code) {
-        this.code = code;
-    }
-
-    public String getMessage() {
-        return message;
-    }
-
-    public void setMessage(String message) {
-        this.message = message;
-    }
-
-    public T getData() {
-        return data;
-    }
-
-    public void setData(T data) {
-        this.data = data;
-    }
-
-    public long getTimestamp() {
-        return timestamp;
-    }
-
-    public void setTimestamp(long timestamp) {
-        this.timestamp = timestamp;
-    }
 }

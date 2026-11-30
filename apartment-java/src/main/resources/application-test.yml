@@ -1,0 +1,35 @@
+server:
+  port: 8081
+
+#测试环境
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://test-db-server:3306/pas_apartment_test?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: test_user
+    password: test_password
+
+  redis:
+    host: test-redis-server
+    port: 6379
+    database: 1
+    timeout: 5000ms
+    lettuce:
+      pool:
+        max-active: 5
+        max-idle: 3
+        min-idle: 1
+        max-wait: -1ms
+
+aliyun:
+  sms:
+    access-key-id: test_access_key_id
+    access-key-secret: test_access_key_secret
+    sign-name: Pas公寓租赁平台测试
+    template-code: SMS_123456789
+
+logging:
+  level:
+    com.pas.apartment: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

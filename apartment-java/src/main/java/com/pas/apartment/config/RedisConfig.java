@@ -96,6 +96,7 @@ public class RedisConfig {
  *
  * JDK 原生序列化	 需要继承 Serializable
  */
+
 /**
  * Serializable 到底是干嘛的？
  * 它是 Java 语言的「私有接口」

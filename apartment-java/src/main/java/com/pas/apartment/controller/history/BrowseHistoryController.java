@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import java.util.Collections;
 import java.util.List;
 
 @RestController
@@ -23,10 +24,11 @@ public class BrowseHistoryController {
             HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
         if (userId == null) {
-            return R.ok(java.util.Collections.emptyList());
+            return R.ok("用户未登录", Collections.emptyList());
         }
         List<RoomVO> history = browseHistoryService.getUserHistory(userId, page, pageSize);
-        return R.ok(history);
+        return R.ok("获取成功", history);
+        /// 将Java对象使用Jackson转化为json字符串
     }
 
     @PostMapping("/{roomId}")
@@ -42,6 +44,7 @@ public class BrowseHistoryController {
     @DeleteMapping("/clear")
     public R<Void> clear(HttpServletRequest request) {
         Long userId = (Long) request.getAttribute("userId");
+        // 如果用户未登录，直接返回成功
         if (userId == null) {
             return R.ok();
         }

@@ -5,9 +5,12 @@ import com.pas.apartment.common.R;
 import com.pas.apartment.service.RoomService;
 import com.pas.apartment.vo.RoomDetailVO;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import javax.servlet.http.HttpServletRequest;
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -47,7 +50,7 @@ public class RoomController {
      * @return 分页后的房源列表
      */
     @GetMapping
-    public R<PageResult<RoomDetailVO>> getRooms(
+    public ResponseEntity<R<PageResult<RoomDetailVO>>> getRooms(
             @RequestParam(required = false) Long apartmentId,
             @RequestParam(required = false) Double minRent,
             @RequestParam(required = false) Double maxRent,
@@ -57,8 +60,23 @@ public class RoomController {
             @RequestParam(required = false) String sortOrder,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize) {
+        // 缓存演示：能打印这行，说明请求真正打到了后端（未命中浏览器强缓存）。
+        // 命中强缓存时浏览器直接读本地副本，根本不会进到这里，控制台无输出。
+        // 注意：即使本行打印了，SQL 不一定执行——因为 RoomServiceImpl.getRoomList 上有 @Cacheable，
+        // Redis 命中时方法体直接返回缓存结果，不会跑到 roomMapper.selectRoomPage。
+        // 参考 CacheConfig + RoomServiceImpl.getRoomList 的 @Cacheable 注解。
+        System.out.println("[ROOMS-CACHE] Controller 被访问 timestamp=" + System.currentTimeMillis());
         PageResult<RoomDetailVO> result = roomService.getRoomList(apartmentId, minRent, maxRent, roomType, keyword, sortField, sortOrder, page, pageSize);
-        return R.ok(result);
+        R<PageResult<RoomDetailVO>> body = R.ok(result);
+        // 缓存演示关键：R 构造时写入的 timestamp = System.currentTimeMillis() 每次请求都不同，
+        // 会让整份响应体每次都变一个字节，导致 ShallowEtagHeaderFilter 算出的 ETag 每次漂移，
+        // 浏览器回传的 If-None-Match 永远对不上，协商缓存退化成 200。
+        // 这里冻结 timestamp，保证“数据不变 → 响应体逐字节不变 → ETag 稳定 → 可命中 304”。
+        body.setTimestamp(0L);
+        // 声明强缓存：公开、60 秒内浏览器/CDN 可缓存；到期后配合 ETag 走 304 协商缓存。
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic())
+                .body(body);
     }
 
     /**

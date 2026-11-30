@@ -1,6 +1,9 @@
 package com.pas.apartment.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pas.apartment.common.BusinessException;
 import com.pas.apartment.common.PageResult;
 import com.pas.apartment.common.NotFoundException;
@@ -31,12 +34,8 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Transactional
     public Appointment create(Long userId, AppointmentCreateDTO dto) {
         Appointment appointment = new Appointment();
+        BeanUtils.copyProperties(dto, appointment);  // 自动复制同名字段
         appointment.setUserId(userId);
-        appointment.setRoomId(dto.getRoomId());
-        appointment.setAppointmentTime(dto.getAppointmentTime());
-        appointment.setContactName(dto.getContactName());
-        appointment.setContactPhone(dto.getContactPhone());
-        appointment.setRemark(dto.getRemark());
         appointment.setStatus(0);
         appointment.setCreateTime(new Date());
         appointmentMapper.insert(appointment);
@@ -70,9 +69,41 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (appointment.getStatus() == 2 || appointment.getStatus() == 3) {
             throw new BusinessException(BusinessCode.APPOINTMENT_CANNOT_CANCEL, "预约无法取消");
         }
-        appointment.setStatus(3);
-        appointment.setUpdateTime(new Date());
-        appointmentMapper.updateById(appointment);
+
+        // ── 乐观锁并发控制 ──
+        // 【旧代码】先读状态再 setStatus(3) + updateById()，在多线程并发下：
+        //   线程1: select → status=0 → 通过 → update
+        //   线程2:                → select → status=0(脏读) → 通过 → update
+        // 导致同一预约被取消多次。
+        // 【修复】在 UPDATE 的 WHERE 条件中加上 status=#{oldStatus}，
+        // 只有状态未被修改时才更新成功，影响行数为 0 时抛异常重试。
+        // ============================================================
+        // appointment.setStatus(3);
+        // appointment.setUpdateTime(new Date());
+        // appointmentMapper.updateById(appointment);
+        // ============================================================
+
+        /**
+         * 乐观锁不需要额外工具，核心就是 SQL 的 WHERE 条件
+         */
+        int affected = appointmentMapper.update(
+                null,
+                new LambdaUpdateWrapper<Appointment>()
+                        .set(Appointment::getStatus, 3)
+                        .set(Appointment::getUpdateTime, new Date())
+                        .eq(Appointment::getId, id)
+                        .eq(Appointment::getStatus, appointment.getStatus())  // 乐观锁条件
+        );
+        /**
+         * 处理冲突的方法：
+         * 策略 做法 适用场景 
+         * 当前做法：直接报错 抛异常，提示用户刷新 大多数业务场景（简单可靠） 
+         * 重试 自动重新查询+重试 幂等性操作 
+         * 合并 检测到冲突后用新值覆盖 允许"最后写入生效"的场景
+         */
+        if (affected == 0) {
+            throw new BusinessException(BusinessCode.APPOINTMENT_CANNOT_CANCEL, "操作失败，预约状态已变更，请刷新后重试");
+        }
     }
 
     @Override
@@ -108,8 +139,8 @@ public class AppointmentServiceImpl implements AppointmentService {
         wrapper.eq(status != null, Appointment::getStatus, status)
                 .orderByDesc(Appointment::getCreateTime);
         
-        com.baomidou.mybatisplus.core.metadata.IPage<Appointment> pageResult = appointmentMapper.selectPage(
-            new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(page, pageSize), wrapper);
+        IPage<Appointment> pageResult = appointmentMapper.selectPage(
+            new Page<>(page, pageSize), wrapper);
         
         return new PageResult<>(
             pageResult.getRecords(),

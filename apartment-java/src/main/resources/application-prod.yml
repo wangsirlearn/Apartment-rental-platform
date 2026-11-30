@@ -1,0 +1,38 @@
+server:
+  port: 8080
+
+#生产环境
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://prod-db-server:3306/pas_apartment?useUnicode=true&characterEncoding=utf8&useSSL=true&serverTimezone=Asia/Shanghai
+    username: prod_user
+    password: prod_password
+
+  redis:
+    host: prod-redis-server
+    port: 6379
+    database: 0
+    timeout: 5000ms
+    lettuce:
+      pool:
+        max-active: 20
+        max-idle: 10
+        min-idle: 5
+        max-wait: -1ms
+
+aliyun:
+  sms:
+    access-key-id: prod_access_key_id
+    access-key-secret: prod_access_key_secret
+    sign-name: Pas公寓租赁平台
+    template-code: SMS_123456789
+
+logging:
+  level:
+    com.pas.apartment: info
+  file:
+    name: /var/log/pas-apartment/application.log
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

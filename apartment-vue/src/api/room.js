@@ -9,8 +9,6 @@
  * - addFavorite - 添加收藏
  * - removeFavorite - 取消收藏
  * 
- * @author Pas
- * @date 2023-01
  */
 
 import request from './index'

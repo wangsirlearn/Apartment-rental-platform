@@ -6,8 +6,7 @@
  * - 发送短信验证码
  * - 登录成功后跳转首页
  * 
- * @author Pas
- * @date 2023-01
+ * 
 --->
 <template>
   <div class="login-page">
@@ -48,7 +47,6 @@
         <div class="login-card">
           <div class="card-header">
             <div class="logo" @click="$router.push('/home')">
-              <img src="https://api.iconify.design/lucide:home.svg" alt="" class="logo-img">
               <span class="logo-text">Pas公寓</span>
             </div>
           </div>
@@ -115,11 +113,13 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { useUserStore } from '../../store'
 import { sendSmsCode, login } from '../../api/user'
 import { ElMessage } from 'element-plus'
 import { Phone, Lock } from '@element-plus/icons-vue'
 
 const router = useRouter()
+const userStore = useUserStore()
 const form = reactive({
   phone: '',
   code: '',
@@ -162,10 +162,16 @@ const handleLogin = async () => {
   try {
     const res = await login(form.phone, form.code, form.password)
     if (res && res.data && res.data.token) {
-      localStorage.setItem('token', res.data.token)
+      // 通过 Pinia store 保存登录状态，同步更新 store 和 localStorage
+      userStore.setToken(res.data.token, res.data.role)
+      //登录成功后同步更新 userStore.userInfo
+      userStore.userInfo = {
+        nickname: res.data.nickname,
+        userId: res.data.userId,
+        role: res.data.role
+      }
       localStorage.setItem('userId', res.data.userId)
       localStorage.setItem('nickname', res.data.nickname)
-      localStorage.setItem('role', res.data.role || 'USER')
       ElMessage.success('登录成功')
       
       if (res.data.role === 'ADMIN') {

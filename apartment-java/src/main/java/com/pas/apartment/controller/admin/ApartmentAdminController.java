@@ -29,6 +29,7 @@ public class ApartmentAdminController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize) {
         return R.ok(apartmentService.getList(page, pageSize));
+        // 返回的是 IPage<Apartment> 类型，包含分页信息和数据
     }
 
     /**

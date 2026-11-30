@@ -3,6 +3,12 @@ package com.pas.apartment.common;
 import java.io.Serializable;
 import java.util.List;
 
+/**
+ * 自定义的分页结果包装类 ，用来统一分页接口的返回格式
+ * 
+ * 不直接返回 MyBatis-Plus 的 IPage，因为 MyBatis-Plus 的 IPage 是一个内部类，不能直接返回给前端
+ * 所以，我们自定义一个 PageResult 类，用来包装 MyBatis-Plus 的 IPage，再返回给前端
+ */
 public class PageResult<T> implements Serializable {
     private static final long serialVersionUID = 1L;
 

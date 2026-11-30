@@ -1,5 +1,7 @@
 package com.pas.apartment.common;
 
+import com.pas.apartment.constant.BusinessCode;
+
 public class BusinessException extends RuntimeException {
     private static final long serialVersionUID = 1L;
     private int code;
@@ -11,7 +13,7 @@ public class BusinessException extends RuntimeException {
 
     public BusinessException(String message) {
         super(message);
-        this.code = 500;
+        this.code = BusinessCode.SYSTEM_ERROR;
     }
 
     public int getCode() {
