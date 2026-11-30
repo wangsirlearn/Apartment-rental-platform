@@ -1,24 +1,30 @@
 package com.pas.apartment.interceptor;
 
+import com.pas.apartment.common.ForbiddenException;
 import com.pas.apartment.common.UnauthorizedException;
+import com.pas.apartment.entity.User;
+import com.pas.apartment.mapper.UserMapper;
 import com.pas.apartment.utils.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import java.util.concurrent.TimeUnit;
 
 /**
  * JWT认证拦截器
- * 用于验证用户请求中的JWT Token,实现接口授权认证
+ * 用于验证用户每次请求中的JWT Token,实现接口授权认证
  * 
  * 工作流程:
  * 1. 放行OPTIONS请求(预检请求)
  * 2. 从请求头获取Authorization token
  * 3. 验证token有效性(过期检查)
  * 4. 解析token获取用户ID和角色
- * 5. 将用户信息存入request供后续使用
+ * 5. 校验用户账号状态（Redis缓存 + DB兜底）
+ * 6. 将用户信息存入request供后续使用
  * 
  * 使用方式:
  * 在WebMvcConfig中配置,排除公开接口
@@ -29,6 +35,17 @@ public class JwtInterceptor implements HandlerInterceptor {
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
+    /// Redis 中用户状态的缓存 key 前缀
+    private static final String USER_STATUS_CACHE_PREFIX = "user:status:";
+    /// 用户状态缓存过期时间（秒），5 分钟后重新从 DB 加载
+    private static final long USER_STATUS_CACHE_TTL = 300;
 
     /**
      * 请求前置处理
@@ -65,6 +82,11 @@ public class JwtInterceptor implements HandlerInterceptor {
 
         // 解析Token获取用户ID
         Long userId = jwtUtil.getUserId(token);
+
+        // 校验用户账号状态：Redis 缓存优先，减少 DB 查询
+        // 当管理员禁用用户后，UserServiceImpl.updateStatus() 会清除该缓存
+        checkUserStatus(userId);
+
         // 存入request属性,Controller可通过request.getAttribute("userId")获取
         request.setAttribute("userId", userId);
 
@@ -74,5 +96,39 @@ public class JwtInterceptor implements HandlerInterceptor {
         request.setAttribute("role", role);
 
         return true;
+    }
+
+    /**
+     * 校验用户账号状态
+     * 从 Redis 缓存获取用户状态，缓存未命中时查询数据库并回填缓存
+     * 若用户已被禁用（status = 0），则禁止其继续访问
+     */
+    private void checkUserStatus(Long userId) {
+        String cacheKey = USER_STATUS_CACHE_PREFIX + userId;
+
+        // 1. 优先从 Redis 缓存获取用户状态
+        String cachedStatus = redisTemplate.opsForValue().get(cacheKey);
+        if (cachedStatus != null) {
+            if ("0".equals(cachedStatus)) {
+                throw new ForbiddenException("账号已被禁用");
+            }
+            return;
+        }
+
+        // 2. 缓存未命中，从数据库查询
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new UnauthorizedException("用户不存在");
+        }
+
+        // 3. 将状态写入缓存，带 5 分钟过期时间
+        //    管理员更新用户状态时，会主动清除此缓存
+        String statusStr = String.valueOf(user.getStatus());
+        redisTemplate.opsForValue().set(cacheKey, statusStr, USER_STATUS_CACHE_TTL, TimeUnit.SECONDS);
+
+        // 4. 若用户已被禁用，禁止访问
+        if (user.getStatus() == 0) {
+            throw new ForbiddenException("账号已被禁用");
+        }
     }
 }
