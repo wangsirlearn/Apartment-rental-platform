@@ -1,1 +1,0 @@
-import{r as e}from"./_plugin-vue_export-helper-fe33dbbc.js";function t(o){return e.get("/rooms",{params:o})}function m(o){return e.get(`/rooms/${o}`)}function n(o=6){return e.get("/rooms/recommend",{params:{limit:o}})}export{t as a,m as b,n as g};
