@@ -13,6 +13,8 @@ import com.pas.apartment.service.UserService;
 import com.pas.apartment.utils.JwtUtil;
 import com.pas.apartment.vo.LoginVO;
 import com.pas.apartment.vo.UserVO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -30,6 +32,8 @@ import java.util.Date;
  */
 @Service
 public class UserServiceImpl implements UserService {
+
+    private static final Logger log = LoggerFactory.getLogger(UserServiceImpl.class);
 
     @Autowired
     private UserMapper userMapper;
@@ -237,6 +241,11 @@ public class UserServiceImpl implements UserService {
 
         // 清除该用户在 Redis 中的状态缓存
         // JwtInterceptor 下次请求时将重新从数据库加载最新状态
-        redisTemplate.delete("user:status:" + userId);
+        // best-effort：Redis 不可用时忽略失效失败（DB 已更新，缓存本就不存在），参考 JwtInterceptor 的容错降级
+        try {
+            redisTemplate.delete("user:status:" + userId);
+        } catch (Exception e) {
+            log.warn("清除用户状态缓存失败，忽略: userId={}, err={}", userId, e.getMessage());
+        }
     }
 }

@@ -53,7 +53,8 @@
             <el-option label="押一付十二" value="押一付十二" />
           </el-select>
         </div>
-        <el-button type="primary" @click="handleSearch">搜索</el-button>
+        <!-- v-throttle 节流：500ms 内多次点击只发一次请求，避免连点重复拉取 -->
+        <el-button type="primary" v-throttle="handleSearch">搜索</el-button>
       </div>
     </section>
 

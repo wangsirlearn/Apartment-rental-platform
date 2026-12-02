@@ -106,8 +106,14 @@ public class JwtInterceptor implements HandlerInterceptor {
     private void checkUserStatus(Long userId) {
         String cacheKey = USER_STATUS_CACHE_PREFIX + userId;
 
-        // 1. 优先从 Redis 缓存获取用户状态
-        String cachedStatus = redisTemplate.opsForValue().get(cacheKey);
+        // 1. 优先从 Redis 缓存获取用户状态（best-effort：Redis 不可用时视为缓存未命中，降级查库）
+        //    参考 RoomServiceImpl 手动缓存的容错处理，DB 才是用户状态的权威来源
+        String cachedStatus = null;
+        try {
+            cachedStatus = redisTemplate.opsForValue().get(cacheKey);
+        } catch (Exception e) {
+            // 不打印每请求的 WARN，避免刷屏；降级后仍会走 DB 校验
+        }
         if (cachedStatus != null) {
             if ("0".equals(cachedStatus)) {
                 throw new ForbiddenException("账号已被禁用");
@@ -121,10 +127,14 @@ public class JwtInterceptor implements HandlerInterceptor {
             throw new UnauthorizedException("用户不存在");
         }
 
-        // 3. 将状态写入缓存，带 5 分钟过期时间
+        // 3. 将状态写入缓存，带 5 分钟过期时间（best-effort：Redis 不可用时忽略写入失败）
         //    管理员更新用户状态时，会主动清除此缓存
         String statusStr = String.valueOf(user.getStatus());
-        redisTemplate.opsForValue().set(cacheKey, statusStr, USER_STATUS_CACHE_TTL, TimeUnit.SECONDS);
+        try {
+            redisTemplate.opsForValue().set(cacheKey, statusStr, USER_STATUS_CACHE_TTL, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            // 忽略：不影响本次鉴权结果
+        }
 
         // 4. 若用户已被禁用，禁止访问
         if (user.getStatus() == 0) {

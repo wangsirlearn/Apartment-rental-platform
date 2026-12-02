@@ -5,6 +5,8 @@ import App from './App.vue'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+// 自定义指令（v-debounce / v-throttle），参考 mk-srs-ts/src/directives 的组织方式
+import directives from './directives'
 
 const app = createApp(App)
 
@@ -29,5 +31,6 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 app.use(pinia)
 app.use(router)
 app.use(ElementPlus)
+app.use(directives)
 
 app.mount('#app')

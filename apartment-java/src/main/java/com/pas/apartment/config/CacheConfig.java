@@ -1,12 +1,16 @@
 package com.pas.apartment.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.cache.interceptor.KeyGenerator;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
@@ -33,8 +37,18 @@ import java.util.Map;
 @Configuration
 public class CacheConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(CacheConfig.class);
+
     @Bean
     public CacheManager cacheManager(RedisConnectionFactory connectionFactory) {
+        // Redis 不可用时降级为本地内存缓存，避免 @Cacheable 直接抛 RedisConnectionFailureException。
+        // 参考 RoomServiceImpl.warmUpRecommendCache 的容错思路（Redis 挂了不影响主流程）。
+        // 注意：此为启动时一次性探测，恢复 Redis 后需重启应用才会切回 RedisCacheManager。
+        if (!isRedisAvailable(connectionFactory)) {
+            log.warn("Redis 不可用，@Cacheable 降级为本地内存缓存(roomList/roomRecommend)；恢复 Redis 后请重启应用");
+            return new ConcurrentMapCacheManager("roomList", "roomRecommend");
+        }
+
         // 默认配置：60秒 TTL（适合房源列表这类读多写少、允许短暂不一致的数据）
         RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofSeconds(60))
@@ -55,6 +69,19 @@ public class CacheConfig {
                 .cacheDefaults(defaultConfig)
                 .withInitialCacheConfigurations(cacheConfigs)
                 .build();
+    }
+
+    /**
+     * 启动时探测 Redis 是否可用（执行一次 PING）。连不上或超时都视为不可用。
+     */
+    private boolean isRedisAvailable(RedisConnectionFactory connectionFactory) {
+        try (RedisConnection connection = connectionFactory.getConnection()) {
+            // RedisConnection.ping() 返回 String("PONG") 而非 boolean，故比较状态值
+            return "PONG".equals(connection.ping());
+        } catch (Exception e) {
+            log.warn("探测 Redis 连接失败: {}", e.getMessage());
+            return false;
+        }
     }
 
     /**
