@@ -2,6 +2,7 @@ package com.pas.apartment.controller.room;
 
 import com.pas.apartment.common.PageResult;
 import com.pas.apartment.common.R;
+import com.pas.apartment.dto.RoomQueryDTO;
 import com.pas.apartment.service.RoomService;
 import com.pas.apartment.vo.RoomDetailVO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,36 +38,23 @@ public class RoomController {
     /**
      * 获取房源列表
      * 支持按区域、租金范围、户型、关键词筛选，支持排序和分页
-     * 
-     * @param apartmentId 公寓ID（区域筛选）
-     * @param minRent 最低租金
-     * @param maxRent 最高租金
-     * @param roomType 户型筛选
-     * @param keyword 关键词搜索
-     * @param sortField 排序字段（rent/area）
-     * @param sortOrder 排序方式（asc/desc）
-     * @param page 页码
-     * @param pageSize 每页数量
+     *
+     * 参数由 10 个 @RequestParam 收敛为查询对象：Spring 对未加注解的 POJO 参数
+     * 按 @ModelAttribute 处理，自动把 query string 按同名绑进字段，
+     * 因此对外 URL 契约（?apartmentId=&minRent=&...&page=&pageSize=）保持不变，前端无需改动。
+     *
+     * @param query 房源列表查询条件
      * @return 分页后的房源列表
      */
     @GetMapping
-    public ResponseEntity<R<PageResult<RoomDetailVO>>> getRooms(
-            @RequestParam(required = false) Long apartmentId,
-            @RequestParam(required = false) Double minRent,
-            @RequestParam(required = false) Double maxRent,
-            @RequestParam(required = false) String roomType,
-            @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String sortField,
-            @RequestParam(required = false) String sortOrder,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int pageSize) {
+    public ResponseEntity<R<PageResult<RoomDetailVO>>> getRooms(RoomQueryDTO query) {
         // 缓存演示：能打印这行，说明请求真正打到了后端（未命中浏览器强缓存）。
         // 命中强缓存时浏览器直接读本地副本，根本不会进到这里，控制台无输出。
         // 注意：即使本行打印了，SQL 不一定执行——因为 RoomServiceImpl.getRoomList 上有 @Cacheable，
         // Redis 命中时方法体直接返回缓存结果，不会跑到 roomMapper.selectRoomPage。
         // 参考 CacheConfig + RoomServiceImpl.getRoomList 的 @Cacheable 注解。
         System.out.println("[ROOMS-CACHE] Controller 被访问 timestamp=" + System.currentTimeMillis());
-        PageResult<RoomDetailVO> result = roomService.getRoomList(apartmentId, minRent, maxRent, roomType, keyword, sortField, sortOrder, page, pageSize);
+        PageResult<RoomDetailVO> result = roomService.getRoomList(query);
         R<PageResult<RoomDetailVO>> body = R.ok(result);
         // 缓存演示关键：R 构造时写入的 timestamp = System.currentTimeMillis() 每次请求都不同，
         // 会让整份响应体每次都变一个字节，导致 ShallowEtagHeaderFilter 算出的 ETag 每次漂移，

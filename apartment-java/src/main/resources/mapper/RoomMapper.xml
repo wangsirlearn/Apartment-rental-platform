@@ -37,26 +37,29 @@
         LEFT JOIN t_apartment a ON r.apartment_id = a.id
         <where>
             r.is_deleted = 0
-            <if test="apartmentId != null">
-                AND r.apartment_id = #{apartmentId}
+            <if test="query.apartmentId != null">
+                AND r.apartment_id = #{query.apartmentId}
             </if>
-            <if test="minRent != null">
-                AND r.rent &gt;= #{minRent}
+            <if test="query.minRent != null">
+                AND r.rent &gt;= #{query.minRent}
             </if>
-            <if test="maxRent != null">
-                AND r.rent &lt;= #{maxRent}
+            <if test="query.maxRent != null">
+                AND r.rent &lt;= #{query.maxRent}
             </if>
-            <if test="roomType != null and roomType != ''">
-                AND r.room_type = #{roomType}
+            <if test="query.roomType != null and query.roomType != ''">
+                AND r.room_type = #{query.roomType}
             </if>
-            <if test="keyword != null and keyword != ''">
-                AND r.room_number LIKE CONCAT('%', #{keyword}, '%')
+            <if test="query.paymentType != null and query.paymentType != ''">
+                AND r.payment_type = #{query.paymentType}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND r.room_number LIKE CONCAT('%', #{query.keyword}, '%')
             </if>
         </where>
-        <if test="sortField != null and sortField != '' and sortOrder != null and sortOrder != ''">
-            ORDER BY ${sortField} ${sortOrder}
+        <if test="query.sortField != null and query.sortField != '' and query.sortOrder != null and query.sortOrder != ''">
+            ORDER BY ${query.sortField} ${query.sortOrder}
         </if>
-        <if test="sortField == null or sortField == '' or sortOrder == null or sortOrder == ''">
+        <if test="query.sortField == null or query.sortField == '' or query.sortOrder == null or query.sortOrder == ''">
             ORDER BY r.create_time DESC
         </if>
     </select>

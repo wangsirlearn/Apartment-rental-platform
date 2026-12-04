@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pas.apartment.common.BusinessException;
 import com.pas.apartment.common.PageResult;
 import com.pas.apartment.constant.BusinessCode;
+import com.pas.apartment.dto.RoomQueryDTO;
 import com.pas.apartment.entity.BrowseHistory;
 import com.pas.apartment.entity.Favorite;
 import com.pas.apartment.entity.Room;
@@ -30,7 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.annotation.PostConstruct;
 import java.util.Date;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -78,30 +78,87 @@ public class RoomServiceImpl implements RoomService {
      * 允许排序的字段白名单，防止 SQL 注入
      * ─────────────────────────────────────────────────
      * 【安全修复】原来直接将前端传入的 sortField/sortOrder 拼入 ORDER BY ${}
-     * 存在 SQL 注入风险。现增加白名单校验，只允许预定义的字段和排序方向通过。
+     * 存在 SQL 注入风险。现改用枚举白名单：只允许预定义字段通过，并回填枚举内的规范列名，
+     * 彻底断开"前端字符串→SQL"的路径。
      * ─────────────────────────────────────────────────
      */
-    private static final Set<String> SORT_FIELDS = Set.of("rent", "area");
-    private static final Set<String> SORT_ORDERS = Set.of("asc", "desc");
+    private enum SortField {
+        RENT("rent"), AREA("area");
+
+        private final String column;
+
+        SortField(String column) {
+            this.column = column;
+        }
+
+        String getColumn() {
+            return column;
+        }
+
+        /** 忽略大小写匹配，非法值返回 null */
+        static SortField from(String value) {
+            if (value == null) {
+                return null;
+            }
+            for (SortField f : values()) {
+                if (f.column.equalsIgnoreCase(value)) {
+                    return f;
+                }
+            }
+            return null;
+        }
+    }
+
+    private enum SortOrder {
+        ASC("asc"), DESC("desc");
+
+        private final String column;
+
+        SortOrder(String column) {
+            this.column = column;
+        }
+
+        String getColumn() {
+            return column;
+        }
+
+        /** 忽略大小写匹配，非法值返回 null */
+        static SortOrder from(String value) {
+            if (value == null) {
+                return null;
+            }
+            for (SortOrder o : values()) {
+                if (o.column.equalsIgnoreCase(value)) {
+                    return o;
+                }
+            }
+            return null;
+        }
+    }
 
     @Override
     @Cacheable(value = "roomList", keyGenerator = "roomListKeyGenerator") // 主流方案：命中缓存则方法体不执行，SQL 不跑（参考 CacheConfig.roomListKeyGenerator 的 key 拼接策略）
-    public PageResult<RoomDetailVO> getRoomList(Long apartmentId, Double minRent, Double maxRent,
-                                   String roomType, String keyword, String sortField, String sortOrder, int page, int pageSize) {
-        // ── SQL 注入防护：白名单校验 ──
-        // 旧代码直接将 sortField/sortOrder 传给 XML 的 ${}，攻击者可传入任意 SQL
-        // 现改为：非法字段降级为 null，XML 中会走默认排序
-        if (sortField != null && !SORT_FIELDS.contains(sortField)) {
-            log.warn("非法的排序字段: {}, 已降级为默认排序", sortField);
-            sortField = null;
+    public PageResult<RoomDetailVO> getRoomList(RoomQueryDTO query) {
+        // ── SQL 注入防护：枚举白名单校验 ──
+        // 逻辑与改造前一致，只是消毒结果写回 query 对象，供 XML 的 ${query.sortField} 直接取值
+        SortField field = SortField.from(query.getSortField());
+        if (query.getSortField() != null && field == null) {
+            log.warn("非法的排序字段: {}, 已降级为默认排序", query.getSortField());
         }
-        if (sortOrder != null && !SORT_ORDERS.contains(sortOrder.toLowerCase())) {
-            log.warn("非法的排序方式: {}, 已降级为默认排序", sortOrder);
-            sortOrder = null;
+        query.setSortField(field != null ? field.getColumn() : null);
+
+        SortOrder order = SortOrder.from(query.getSortOrder());
+        if (query.getSortOrder() != null && order == null) {
+            log.warn("非法的排序方式: {}, 已降级为默认排序", query.getSortOrder());
         }
+        query.setSortOrder(order != null ? order.getColumn() : null);
+
+        // page/pageSize 兜底：字段默认值已给 1/10，这里再防一次显式传空（page= 形式会绑定为 null）
+        int page = query.getPage() == null ? 1 : query.getPage();
+        int pageSize = query.getPageSize() == null ? 10 : query.getPageSize();
 
         Page<Room> pageParam = new Page<>(page, pageSize);
-        IPage<RoomDetailVO> result = roomMapper.selectRoomPage(pageParam, apartmentId, minRent, maxRent, roomType, keyword, sortField, sortOrder);
+        IPage<RoomDetailVO> result = roomMapper.selectRoomPage(pageParam, query);
 
         List<RoomDetailVO> records = result.getRecords();
 
@@ -112,7 +169,7 @@ public class RoomServiceImpl implements RoomService {
     public RoomDetailVO getRoomDetail(Long roomId) {
         // 1. 先从 Redis 获取（RedisTemplate 自动反序列化）
         String cacheKey = ROOM_CACHE_PREFIX + roomId;
-        Object cached = redisTemplateTrue.opsForValue().get(cacheKey);
+        Object cached = cacheGet(cacheKey);
         if (cached != null) {
             // 命中空值标记 → 说明该房间不存在，直接抛异常，不再查数据库
             if (cached instanceof String && "NULL".equals(cached)) {
@@ -125,11 +182,11 @@ public class RoomServiceImpl implements RoomService {
         RoomDetailVO detail = roomMapper.selectRoomDetail(roomId);
         if (detail == null) {
             // 【缓存穿透防护】数据库也没有 → 缓存一个空值标记，短TTL
-            redisTemplateTrue.opsForValue().set(cacheKey, "NULL", EMPTY_CACHE_TTL, TimeUnit.SECONDS);
+            cachePut(cacheKey, "NULL", EMPTY_CACHE_TTL);
             throw new BusinessException(BusinessCode.ROOM_NOT_EXISTS, "房间不存在");
         }
         // 3. 存入缓存，TTL 30分钟（RedisTemplate 自动序列化）
-        redisTemplateTrue.opsForValue().set(cacheKey, detail, ROOM_CACHE_TTL, TimeUnit.SECONDS);
+        cachePut(cacheKey, detail, ROOM_CACHE_TTL);
         log.debug("房间{}详情存入缓存", roomId);
 
         return detail;
@@ -269,6 +326,41 @@ public class RoomServiceImpl implements RoomService {
         return vo;
     }
 
+    /**
+     * best-effort 缓存读：Redis 不可用时降级为“缓存未命中”，返回 null 让调用方直接查库。
+     * 参考 warmUpRecommendCache 的容错处理（Redis 挂了不影响主流程）。
+     */
+    private Object cacheGet(String key) {
+        try {
+            return redisTemplateTrue.opsForValue().get(key);
+        } catch (Exception e) {
+            log.warn("读取缓存失败，降级查库: key={}, err={}", key, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * best-effort 缓存写：Redis 不可用时忽略写入失败，不影响本次查询结果返回。
+     */
+    private void cachePut(String key, Object value, long ttlSeconds) {
+        try {
+            redisTemplateTrue.opsForValue().set(key, value, ttlSeconds, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            log.warn("写入缓存失败，忽略: key={}, err={}", key, e.getMessage());
+        }
+    }
+
+    /**
+     * best-effort 缓存失效：Redis 不可用时忽略删除失败（数据本就不在缓存中）。
+     */
+    private void cacheEvict(String key) {
+        try {
+            redisTemplate.delete(key);
+        } catch (Exception e) {
+            log.warn("清除缓存失败，忽略: key={}, err={}", key, e.getMessage());
+        }
+    }
+
     @Override
     public IPage<Room> getAdminList(int page, int pageSize) {
         Page<Room> pageParam = new Page<>(page, pageSize);
@@ -291,7 +383,7 @@ public class RoomServiceImpl implements RoomService {
     public Room update(Room room) {
         room.setUpdateTime(new Date());
         roomMapper.updateById(room);
-        redisTemplate.delete("room:" + room.getId());
+        cacheEvict("room:" + room.getId());
         return room;
     }
 
@@ -302,7 +394,7 @@ public class RoomServiceImpl implements RoomService {
         room.setId(id);
         room.setIsDeleted(1);
         roomMapper.updateById(room);
-        redisTemplate.delete("room:" + id);
+        cacheEvict("room:" + id);
     }
 
     @Override
@@ -313,7 +405,7 @@ public class RoomServiceImpl implements RoomService {
         room.setRoomStatus(status);
         room.setUpdateTime(new Date());
         roomMapper.updateById(room);
-        redisTemplate.delete("room:" + id);
+        cacheEvict("room:" + id);
     }
 
     /**

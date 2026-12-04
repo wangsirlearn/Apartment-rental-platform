@@ -179,6 +179,7 @@ const fetchList = async () => {
     const res = await getRooms({
       apartmentId: filters.value.areaId || undefined,
       roomType: filters.value.roomType || undefined,
+      paymentType: filters.value.paymentType || undefined,
       minRent,
       maxRent,
       sortField,

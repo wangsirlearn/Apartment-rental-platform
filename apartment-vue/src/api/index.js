@@ -21,7 +21,7 @@ import { useUserStore } from '../store'
  * 
  */
 // 创建axios实例
-// 参考 mk-srs-ts/.env.development 的做法：baseURL 由环境变量提供，切环境不改代码
+// baseURL 由环境变量提供，切环境不改代码
 const request = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || '/api',  // 基础URL,来自 .env，开发走 vite 代理
   timeout: 10000    // 请求超时10秒

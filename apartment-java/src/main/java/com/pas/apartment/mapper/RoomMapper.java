@@ -3,6 +3,7 @@ package com.pas.apartment.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.pas.apartment.dto.RoomQueryDTO;
 import com.pas.apartment.entity.Room;
 import com.pas.apartment.vo.RoomDetailVO;
 import org.apache.ibatis.annotations.Mapper;
@@ -33,19 +34,12 @@ public interface RoomMapper extends BaseMapper<Room> {
      * 分页查询房间列表
      * 支持多种筛选条件和排序
      *
-     * @param page 分页参数
-     * @param apartmentId 公寓ID（筛选）
-     * @param minRent 最低租金（筛选）
-     * @param maxRent 最高租金（筛选）
-     * @param roomType 户型（筛选）
-     * @param keyword 关键词（搜索）
-     * @param sortField 排序字段
-     * @param sortOrder 排序方式
+     * @param page  分页参数
+     * @param query 查询条件对象（筛选 + 排序）
      * @return 分页后的房间详情列表
      */
-    IPage<RoomDetailVO> selectRoomPage(Page<Room> page, @Param("apartmentId") Long apartmentId,
-                                       @Param("minRent") Double minRent, @Param("maxRent") Double maxRent,
-                                       @Param("roomType") String roomType, @Param("keyword") String keyword,
-                                       @Param("sortField") String sortField, @Param("sortOrder") String sortOrder);
+    // 注意：page 与 query 构成多参数场景，必须保留 @Param("query")，
+    // 否则 XML 里只能按 arg0/param1 取，无法用 query.xxx 访问属性
+    IPage<RoomDetailVO> selectRoomPage(Page<Room> page, @Param("query") RoomQueryDTO query);
 
 }

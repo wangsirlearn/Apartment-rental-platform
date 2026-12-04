@@ -2,6 +2,7 @@ package com.pas.apartment.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.pas.apartment.common.PageResult;
+import com.pas.apartment.dto.RoomQueryDTO;
 import com.pas.apartment.entity.Room;
 import com.pas.apartment.vo.RoomDetailVO;
 
@@ -26,20 +27,14 @@ public interface RoomService {
     /**
      * 获取房源列表
      * 支持多种筛选条件和排序
-     * 
-     * @param apartmentId 公寓ID（区域筛选）
-     * @param minRent 最低租金
-     * @param maxRent 最高租金
-     * @param roomType 户型（如：1室、2室）
-     * @param keyword 关键词搜索
-     * @param sortField 排序字段（rent/area）
-     * @param sortOrder 排序方式（asc/desc）
-     * @param page 页码
-     * @param pageSize 每页数量
+     *
+     * 查询条件收敛为 RoomQueryDTO，字段增减不再改动本方法签名
+     * （写法参考同包 FavoriteQueryDTO 的查询 DTO 约定）
+     *
+     * @param query 房源列表查询条件（含筛选、排序、分页）
      * @return 分页后的房源列表
      */
-    PageResult<RoomDetailVO> getRoomList(Long apartmentId, Double minRent, Double maxRent, 
-                              String roomType, String keyword, String sortField, String sortOrder, int page, int pageSize);
+    PageResult<RoomDetailVO> getRoomList(RoomQueryDTO query);
     
     /**
      * 获取房源详情

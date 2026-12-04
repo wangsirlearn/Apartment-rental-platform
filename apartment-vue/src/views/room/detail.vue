@@ -652,7 +652,13 @@ onMounted(() => {
 .action-panel {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 12px;
+}
+
+/* 修正 Element Plus 相邻按钮默认 margin-left 在纵向排列下导致第二个按钮右偏、未对齐 */
+.action-panel :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 .action-btn {
